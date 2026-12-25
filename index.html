@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nhật ký">
+<style>[hidden]{display:none!important}body{margin:0}</style>
+<title>Nhật ký công tác</title>
+<meta name="claude:search" content="Sổ ghi nhật ký công tác hằng ngày. Thêm, sửa, xóa công việc theo ngày, tìm kiếm, lọc theo tháng và tải ra file CSV. Work log, daily journal.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap">
+<style>
+/* Bố cục: form ghi bên trái, sổ theo ngày bên phải; hẹp thì xếp dọc */
+:root{--bg:#eef2f4;--card:#fff;--fg:#17252e;--muted:#566873;--line:#cdd8de;--accent:#0b6676;--on:#fff;--ok:#1d7444;--wait:#8a5a00;--bad:#b3261e;--font:"Be Vietnam Pro",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10181d;--card:#18232a;--fg:#e5edf1;--muted:#9db0ba;--line:#30414b;--accent:#5cc3d3;--on:#06222a;--ok:#6fd19a;--wait:#e8b65a;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10181d;--card:#18232a;--fg:#e5edf1;--muted:#9db0ba;--line:#30414b;--accent:#5cc3d3;--on:#06222a;--ok:#6fd19a;--wait:#e8b65a;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--font);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px}
+main{max-width:560px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+h1{margin:0;font-size:26px}header p{margin:2px 0 0;color:var(--muted)}
+form,.day{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+form{display:grid;gap:10px}
+fieldset{display:grid;gap:10px;min-width:0;margin:0;padding:10px;border:1px solid var(--line);border-radius:6px}legend{font-weight:700;font-size:13px;padding:0 4px}
+label{display:grid;gap:3px;font-size:13px;color:var(--muted);min-width:0}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;max-width:100%;min-width:0;width:100%}
+textarea{resize:vertical}
+button{width:auto;cursor:pointer}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.two,.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.acts button,.back{width:100%;min-height:46px;font-weight:700}
+#cancel{grid-column:1/-1}
+input,select{min-height:44px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+section{display:grid;gap:12px;min-width:0}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tools input[type=search]{grid-column:1/-1}.tools button{width:100%;min-height:44px}
+.day h2{margin:0 0 4px;font-size:15px;color:var(--accent)}
+.item{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:4px;overflow-wrap:anywhere;white-space:pre-wrap}
+.meta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tag{font-weight:700}.s0{color:var(--ok)}.s1{color:var(--accent)}.s2{color:var(--wait)}
+.item button{font-size:13px;padding:3px 10px}
+.danger{color:var(--bad);border-color:var(--bad)}
+#msg{color:var(--muted);min-height:1.5em;margin:0}
+@media (max-width:340px){.two,.acts,.tools{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Nhật ký công tác</h1><p id="where">Đang mở sổ…</p></header>
+<form id="f">
+  <label>Ngày<input type="date" id="date" required></label>
+  <div class="two"><label>Từ giờ<input type="time" id="from"></label><label>Đến giờ<input type="time" id="to"></label></div>
+  <label>Loại công việc<select id="kind" required><option value="">-- Chọn loại --</option><option>Máy tính</option><option>Máy in</option><option>Hướng dẫn</option><option>Mạng</option><option>Khác</option></select></label>
+  <label id="otherBox" hidden>Mục khác là gì?<input id="other" maxlength="100"></label>
+  <label>Nội dung công việc<textarea id="task" rows="4" required maxlength="4000"></textarea></label>
+  <label>Địa điểm<input id="place" maxlength="200"></label>
+  <label>Kết quả / ghi chú<textarea id="note" rows="2" maxlength="4000"></textarea></label>
+  <label>Trạng thái<select id="status"><option value="0">Hoàn thành</option><option value="1">Đang làm</option><option value="2">Chờ xử lý</option></select></label>
+  <fieldset><legend>Xác nhận của đối tác</legend>
+    <label>Mã nhân viên<input id="pcode" maxlength="50" autocomplete="off"></label>
+    <label>Họ và tên<input id="pname" maxlength="100" autocomplete="off"></label>
+    <label>Chức vụ<input id="prole" maxlength="100" autocomplete="off"></label>
+  </fieldset>
+  <div class="acts"><button class="primary" id="save" disabled>Lưu nhật ký</button><button type="button" id="view">Việc hôm nay</button><button type="button" id="cancel" hidden>Hủy sửa</button></div>
+  <p id="msg" role="status"></p>
+</form>
+<section id="page2" hidden>
+  <button type="button" class="back" id="back">← Quay lại ghi nhật ký</button>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Tìm nội dung, địa điểm…" aria-label="Tìm kiếm">
+    <select id="range" aria-label="Phạm vi xem"><option value="today">Hôm nay</option><option value="all">Tất cả</option></select>
+    <button type="button" id="csv" hidden>Tải CSV</button>
+  </div>
+  <p id="msg2" class="meta" role="status"></p>
+  <div class="meta" id="count"></div>
+  <div id="list" style="display:grid;gap:12px"></div>
+</section>
+</main>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id),STATUS=["Hoàn thành","Đang làm","Chờ xử lý"];
+const pad=n=>String(n).padStart(2,"0");
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+let items=[],editing=null,confirming=null,dateTouched=false,col=null,loaded=false,downloads=null;
+$("date").value=today();$("date").oninput=()=>dateTouched=true;
+const say=t=>{$("msg").textContent=t;$("msg2").textContent=t};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const shown=()=>{const q=$("q").value.trim().toLowerCase(),m=$("range").value==="today"?today():"";
+  return items.filter(x=>(!m||x.date.startsWith(m))&&(!q||[x.kind,x.other,x.task,x.place,x.note,x.pcode,x.pname,x.prole].join(" ").toLowerCase().includes(q)))
+  .sort((a,b)=>b.date.localeCompare(a.date)||(a.from||"").localeCompare(b.from||""))};
+function render(){
+  const list=$("list");list.textContent="";const rows=shown();
+  $("count").textContent=loaded?rows.length+" công việc":"";
+  if(!rows.length){list.append(el("div","day",!loaded?"Đang tải…":$("range").value==="today"&&!$("q").value.trim()?"Hôm nay chưa ghi công việc nào.":"Không có mục nào phù hợp."));return}
+  let day,box;
+  for(const x of rows){
+    if(x.date!==day){day=x.date;box=el("div","day");const [y,m,d]=day.split("-").map(Number);
+      box.append(el("h2","",new Date(y,m-1,d).toLocaleDateString("vi-VN",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"})));list.append(box)}
+    const it=el("div","item"),meta=el("div","meta");
+    const time=[x.from,x.to].filter(Boolean).join(" – ");
+    meta.append([time,x.place].filter(Boolean).join(" · ")+(time||x.place?" · ":""),el("span","tag s"+Number(x.status),STATUS[x.status]||""));
+    if(x.kind)it.append(meta,el("div","tag",x.kind==="Khác"&&x.other?"Khác: "+x.other:x.kind),el("div","",x.task));else it.append(meta,el("div","",x.task));
+    if(x.note)it.append(el("div","meta",x.note));
+    const partner=[x.pname,x.prole,x.pcode&&"Mã NV: "+x.pcode].filter(Boolean).join(" · ");
+    if(partner)it.append(el("div","meta","Đối tác xác nhận: "+partner));
+    const acts=el("div","row");
+    const btn=(t,fn,c)=>{const b=el("button",c,t);b.type="button";b.onclick=fn;acts.append(b)};
+    if(confirming===x.id){btn("Xác nhận xóa",()=>remove(x.id),"danger");btn("Giữ lại",()=>{confirming=null;render()})}
+    else{btn("Sửa",()=>edit(x));btn("Xóa",()=>{confirming=x.id;render()})}
+    it.append(acts);box.append(it);
+  }
+}
+function edit(x){editing=x.id;for(const k of ["date","from","to","kind","other","task","place","note","status","pcode","pname","prole"])$(k).value=x[k]??"";
+  $("save").textContent="Cập nhật";$("cancel").hidden=false;kindSync();go("#ghi")}
+function reset(){editing=null;dateTouched=false;for(const k of ["from","to","kind","other","task","place","note","pcode","pname","prole"])$(k).value="";$("status").value="0";kindSync();$("date").value=today();$("save").textContent="Lưu nhật ký";$("cancel").hidden=true}
+$("cancel").onclick=()=>{reset();say("")};
+function localSave(next){localStorage.setItem("worklog",JSON.stringify(next));items=next}
+async function remove(id){
+  try{ if(col)await col.doc(id).delete(); else localSave(items.filter(x=>x.id!==id));
+    if(!col)render(); if(editing===id)reset(); confirming=null;say("Đã xóa.");render()}
+  catch(e){say("Chưa xóa được. Hãy thử lại.")}
+}
+$("f").onsubmit=async ev=>{
+  ev.preventDefault();
+  if(!dateTouched&&!editing)$("date").value=today();
+  const data={};for(const k of ["date","from","to","kind","other","task","place","note","status","pcode","pname","prole"])data[k]=$(k).value;
+  data.task=data.task.trim();if(data.kind!=="Khác")data.other="";data.other=data.other.trim();
+  if($("kind").value==="Khác"&&!data.other){say("Hãy nhập mục khác là gì.");return}
+  if(!data.task){say("Hãy nhập nội dung công việc.");return}
+  $("save").disabled=true;say("Đang lưu…");
+  const id=editing||Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  try{
+    if(col)await col.doc(id).set(data);
+    else localSave([...items.filter(x=>x.id!==id),{id,...data}]);
+    reset();say("Đã lưu.");render();
+  }catch(e){say(e&&e.code==="quota_exceeded"?"Sổ đã đầy. Tải CSV rồi xóa bớt mục cũ.":"Chưa lưu được. Nội dung vẫn còn trong biểu mẫu, hãy thử lại.")}
+  $("save").disabled=false;
+};
+$("q").oninput=render;$("range").onchange=render;
+const kindSync=()=>{const o=$("kind").value==="Khác";$("otherBox").hidden=!o;$("other").required=o;if(!o)$("other").value=""};
+$("kind").onchange=kindSync;
+const route=()=>{const list=location.hash==="#cong-viec";$("page2").hidden=!list;$("f").hidden=list;if(list)render();window.scrollTo(0,0)};
+window.addEventListener("hashchange",route);
+const go=h=>{if(location.hash===h)route();else location.hash=h};
+$("view").onclick=()=>{$("range").value="today";$("q").value="";say("");go("#cong-viec")};
+$("back").onclick=()=>go("#ghi");
+route();
+$("csv").onclick=async()=>{
+  const cell=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const rows=[["Ngày","Từ","Đến","Loại công việc","Mục khác","Nội dung","Địa điểm","Kết quả/Ghi chú","Trạng thái","Mã NV đối tác","Tên đối tác","Chức vụ đối tác"],...shown().map(x=>[x.date,x.from,x.to,x.kind,x.other,x.task,x.place,x.note,STATUS[x.status],x.pcode,x.pname,x.prole])];
+  try{await downloads.save({filename:"nhat-ky-cong-tac.csv",data:"\ufeff"+rows.map(r=>r.map(cell).join(",")).join("\r\n")})}
+  catch(e){if(e.code!=="declined")say("Chưa tải được file.")}
+};
+render();
+if(!window.claude){$("csv").hidden=false;downloads={save:async({filename,data})=>{
+  const file=new File([data],filename,{type:"text/csv"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name!=="AbortError")throw e}return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}}
+let db=null,id=null;
+try{
+  const c=window.claude;
+  if(c){db=await c.use("db");const user=await c.use("user");id=user?await user.id():null;
+    c.use("downloads").then(d=>{downloads=d;$("csv").hidden=!d})}
+}catch(e){}
+if(db&&id){
+  col=db.collection("data/users/"+id);
+  $("where").textContent="Sổ riêng của bạn, lưu trực tuyến.";
+  const timer=setTimeout(()=>say("Chưa kết nối được dữ liệu, danh sách có thể chưa đầy đủ."),10000);
+  col.onSnapshot(s=>{items=s.docs.map(d=>({id:d.id,...d.data()}));loaded=true;
+    if(!s.metadata.fromCache){clearTimeout(timer);if($("msg").textContent.startsWith("Chưa kết nối"))say("")}
+    render()},()=>{clearTimeout(timer);say("Không đọc được dữ liệu. Hãy tải lại trang.")});
+}else{
+  try{items=JSON.parse(localStorage.getItem("worklog"))||[]}catch(e){}
+  loaded=true;$("where").textContent="Dữ liệu lưu trên máy này. Hãy tải CSV thường xuyên để sao lưu.";render();
+}
+$("save").disabled=false;
+})();
+</script>
+</body>
+</html>
